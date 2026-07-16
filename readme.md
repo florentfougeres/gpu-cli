@@ -16,7 +16,7 @@ Python ≥ 3.9 (utilise `str.removeprefix`).
 ## Usage
 
 ```bash
-python gpu_dl.py <code> [-t TYPE] [-o DIR] [--all]
+python gpu-cli.py <code> [-t TYPE] [-o DIR] [--all]
 ```
 
 | Argument | Description |
@@ -30,13 +30,13 @@ python gpu_dl.py <code> [-t TYPE] [-o DIR] [--all]
 
 ```bash
 # Tous les documents en vigueur couvrant Rennes (commune + EPCI)
-python gpu_dl.py 35238
+python gpu-cli.py 35238
 
 # PLUi de la Métropole Aix-Marseille-Provence
-python gpu_dl.py 200054807 -t PLUi
+python gpu-cli.py 200054807 -t PLUi
 
 # Historique complet, téléchargement dans ~/data/plu
-python gpu_dl.py 35238 --all -o ~/data/plu
+python gpu-cli.py 35238 --all -o ~/data/plu
 ```
 
 ## Pourquoi la résolution INSEE → EPCI ?

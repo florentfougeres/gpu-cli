@@ -35,11 +35,25 @@ TIMEOUT = 30
 console = Console()
 
 
-def fetch_documents(grid: str) -> list[dict]:
-    """Interroge l'API document du GPU pour une partition donnée (INSEE ou SIREN)."""
-    r = requests.get(f"{GPU_API}/api/document", params={"grid": grid}, timeout=TIMEOUT)
-    r.raise_for_status()
-    return r.json()
+def fetch_documents(grid: str, status: str | None = None) -> list[dict]:
+    """Interroge l'API document du GPU pour une partition donnée (INSEE ou SIREN).
+
+    L'API pagine (20 par défaut, max 1000) : on boucle sur `page` jusqu'à
+    épuisement. Le filtre `status` est appliqué côté serveur quand fourni.
+    """
+    docs: list[dict] = []
+    page = 0
+    while True:
+        params: dict = {"grid": grid, "limit": 1000, "page": page}
+        if status:
+            params["status"] = status
+        r = requests.get(f"{GPU_API}/api/document", params=params, timeout=TIMEOUT)
+        r.raise_for_status()
+        batch = r.json()
+        docs += batch
+        if len(batch) < 1000:
+            return docs
+        page += 1
 
 
 def resolve_epci(insee: str) -> tuple[str, str] | None:
@@ -57,19 +71,19 @@ def resolve_epci(insee: str) -> tuple[str, str] | None:
     return None
 
 
-def collect(code: str) -> list[dict]:
+def collect(code: str, status: str | None = None) -> list[dict]:
     """Récupère les documents de la partition demandée.
 
     Si le code est un INSEE (5 caractères), interroge aussi la partition de
     l'EPCI : les PLUi y sont publiés, pas sur la commune.
     """
-    docs = fetch_documents(code)
+    docs = fetch_documents(code, status)
     if len(code) == 5:  # code INSEE
         epci = resolve_epci(code)
         if epci:
             siren, nom = epci
             console.print(f"[dim]EPCI de rattachement : {nom} ({siren})[/dim]")
-            docs += fetch_documents(siren)
+            docs += fetch_documents(siren, status)
     # Dédoublonnage par id, tri par date de publication décroissante
     seen: dict[str, dict] = {d["id"]: d for d in docs}
     return sorted(
@@ -154,13 +168,11 @@ def main() -> int:
     args = parser.parse_args()
 
     try:
-        docs = collect(args.code)
+        docs = collect(args.code, status=None if args.all else "document.production")
     except requests.RequestException as exc:
         console.print(f"[red]Erreur API : {exc}[/red]")
         return 1
 
-    if not args.all:
-        docs = [d for d in docs if d.get("status") == "document.production"]
     if args.type:
         docs = [d for d in docs if d.get("type", "").lower() == args.type.lower()]
 
